@@ -1,0 +1,41 @@
+diff --git a/node_modules/ignore/index.js b/node_modules/ignore/index.js
+index 6dee02f..35a3378 100644
+--- a/node_modules/ignore/index.js
++++ b/node_modules/ignore/index.js
+@@ -582,7 +582,13 @@ const checkPath = (path, originalPath, doThrow) => {
+   return true
+ }
+ 
+-const isNotRelative = path => REGEX_TEST_INVALID_PATH.test(path)
++const isNotRelative = path => {
++  // Пропускаем виртуальные модули Vite/Rollup (содержат : но это не Windows путь)
++  if (path.includes(':') && !path.match(/^[a-zA-Z]:[\\\/]/)) {
++    return false // Считаем такие пути валидными
++  }
++  return REGEX_TEST_INVALID_PATH.test(path)
++}
+ 
+ checkPath.isNotRelative = isNotRelative
+ 
+@@ -752,9 +758,18 @@ const setupWindows = () => {
+   // 'C:\\foo'     <- 'C:\\foo' has been converted to 'C:/'
+   // 'd:\\foo'
+   const REGEX_TEST_WINDOWS_PATH_ABSOLUTE = /^[a-z]:\//i
+-  checkPath.isNotRelative = path =>
+-    REGEX_TEST_WINDOWS_PATH_ABSOLUTE.test(path)
+-    || isNotRelative(path)
++  checkPath.isNotRelative = path => {
++    // Пропускаем виртуальные модули Vite/Rollup 
++    // Они могут иметь формат "d:/_WEB/.../plugin-vue:export-helper"
++    // Проверяем наличие второго : после d:/
++    const colonAfterWindowsDrive = path.match(/^[a-z]:\/.+:/i)
++    if (colonAfterWindowsDrive) {
++      return false // Это виртуальный модуль, считаем валидным
++    }
++    
++    return REGEX_TEST_WINDOWS_PATH_ABSOLUTE.test(path)
++      || isNotRelative(path)
++  }
+ }
+ 
+ 
