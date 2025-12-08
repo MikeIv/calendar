@@ -1,3 +1,19 @@
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+
+const showHolidays = ref(true)
+
+const toggleHolidays = () => {
+  const config = useAppConfig()
+  config.calendar.showHolidays = showHolidays.value
+}
+
+onMounted(() => {
+  const config = useAppConfig()
+  showHolidays.value = config.calendar.showHolidays ?? true
+})
+</script>
+
 <template>
   <div class="bg-gray-900 rounded-lg p-4">
     <div class="flex items-center justify-between mb-4">
@@ -18,19 +34,4 @@
   </div>
 </template>
 
-<script setup lang="ts">
-import { ref, onMounted } from 'vue'
-
-const showHolidays = ref(true)
-
-const toggleHolidays = () => {
-  const config = useAppConfig()
-  config.calendar.showHolidays = showHolidays.value
-}
-
-onMounted(() => {
-  const config = useAppConfig()
-  showHolidays.value = config.calendar.showHolidays ?? true
-})
-</script>
 

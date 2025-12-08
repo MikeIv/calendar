@@ -1,3 +1,14 @@
+<script setup lang="ts">
+import { onMounted } from 'vue'
+import { useEvents } from '~/composables/useEvents'
+
+const { load } = useEvents()
+
+onMounted(async () => {
+  await load()
+})
+</script>
+
 <template>
   <div class="min-h-screen bg-oled-black">
     <div class="sticky top-0 z-20 bg-gray-900 border-b border-gray-800">
@@ -18,15 +29,4 @@
     <MonthView />
   </div>
 </template>
-
-<script setup lang="ts">
-import { onMounted } from 'vue'
-import { useEvents } from '~/composables/useEvents'
-
-const { load } = useEvents()
-
-onMounted(async () => {
-  await load()
-})
-</script>
 

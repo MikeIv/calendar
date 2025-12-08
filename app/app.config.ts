@@ -1,8 +1,7 @@
 export default defineAppConfig({
   calendar: {
-    theme: 'dark',
+    theme: "dark",
     showHolidays: true,
-    firstDayOfWeek: 1 // Понедельник
-  }
-})
-
+    firstDayOfWeek: 1, // Понедельник
+  },
+});

@@ -1,12 +1,89 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useCalendar } from '~/composables/useCalendar'
+import type { CalendarEvent } from '~/shared/types/calendar'
+
+const {
+  monthDays,
+  currentMonthName,
+  weekdayNames,
+  goToNextMonth,
+  goToPreviousMonth,
+  goToToday
+} = useCalendar()
+
+const selectedEvent = ref<CalendarEvent | null>(null)
+const selectedDate = ref<Date | null>(null)
+const showEventForm = ref(false)
+
+const selectDate = (date: Date) => {
+  selectedDate.value = date
+  selectedEvent.value = null
+  showEventForm.value = true
+}
+
+const openEvent = (event: CalendarEvent) => {
+  try {
+    selectedEvent.value = event
+    
+    // Безопасное создание даты
+    let eventDate: Date
+    if (event.date) {
+      // Если дата в формате ISO с временем или только дата
+      if (typeof event.date === 'string') {
+        // Проверяем формат даты
+        if (event.date.match(/^\d{4}-\d{2}-\d{2}$/)) {
+          // Формат YYYY-MM-DD
+          const [year, month, day] = event.date.split('-').map(Number)
+          eventDate = new Date(year, month - 1, day)
+        } else if (event.date.includes('T')) {
+          // Формат ISO с временем
+          eventDate = new Date(event.date)
+        } else {
+          // Пытаемся распарсить как есть
+          eventDate = new Date(event.date)
+        }
+        
+        // Проверяем, что дата валидна
+        if (isNaN(eventDate.getTime())) {
+          eventDate = new Date()
+        }
+      } else {
+        eventDate = new Date(event.date)
+      }
+    } else {
+      eventDate = new Date()
+    }
+    
+    selectedDate.value = eventDate
+    showEventForm.value = true
+  } catch (error) {
+    // В случае ошибки все равно открываем форму, но с текущей датой
+    selectedDate.value = new Date()
+    showEventForm.value = true
+  }
+}
+
+const closeEventForm = () => {
+  showEventForm.value = false
+  selectedEvent.value = null
+  selectedDate.value = null
+}
+
+const handleEventSave = () => {
+  closeEventForm()
+}
+</script>
+
 <template>
   <div class="min-h-screen bg-oled-black text-white">
     <!-- Заголовок с навигацией -->
     <div class="sticky top-0 bg-gray-900 z-10 border-b border-gray-800">
       <div class="flex items-center justify-between p-4">
         <button
-          @click="goToPreviousMonth"
           class="p-2 hover:bg-gray-800 rounded-lg transition-colors"
           aria-label="Предыдущий месяц"
+          @click="goToPreviousMonth"
         >
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
@@ -16,17 +93,17 @@
         <div class="flex items-center gap-4">
           <h2 class="text-xl font-semibold capitalize">{{ currentMonthName }}</h2>
           <button
-            @click="goToToday"
             class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors text-sm"
+            @click="goToToday"
           >
             Сегодня
           </button>
         </div>
         
         <button
-          @click="goToNextMonth"
           class="p-2 hover:bg-gray-800 rounded-lg transition-colors"
           aria-label="Следующий месяц"
+          @click="goToNextMonth"
         >
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
@@ -111,81 +188,4 @@
     />
   </div>
 </template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-import { useCalendar } from '~/composables/useCalendar'
-import type { CalendarEvent } from '~/shared/types/calendar'
-
-const {
-  monthDays,
-  currentMonthName,
-  weekdayNames,
-  goToNextMonth,
-  goToPreviousMonth,
-  goToToday
-} = useCalendar()
-
-const selectedEvent = ref<CalendarEvent | null>(null)
-const selectedDate = ref<Date | null>(null)
-const showEventForm = ref(false)
-
-const selectDate = (date: Date) => {
-  selectedDate.value = date
-  selectedEvent.value = null
-  showEventForm.value = true
-}
-
-const openEvent = (event: CalendarEvent) => {
-  try {
-    selectedEvent.value = event
-    
-    // Безопасное создание даты
-    let eventDate: Date
-    if (event.date) {
-      // Если дата в формате ISO с временем или только дата
-      if (typeof event.date === 'string') {
-        // Проверяем формат даты
-        if (event.date.match(/^\d{4}-\d{2}-\d{2}$/)) {
-          // Формат YYYY-MM-DD
-          const [year, month, day] = event.date.split('-').map(Number)
-          eventDate = new Date(year, month - 1, day)
-        } else if (event.date.includes('T')) {
-          // Формат ISO с временем
-          eventDate = new Date(event.date)
-        } else {
-          // Пытаемся распарсить как есть
-          eventDate = new Date(event.date)
-        }
-        
-        // Проверяем, что дата валидна
-        if (isNaN(eventDate.getTime())) {
-          eventDate = new Date()
-        }
-      } else {
-        eventDate = new Date(event.date)
-      }
-    } else {
-      eventDate = new Date()
-    }
-    
-    selectedDate.value = eventDate
-    showEventForm.value = true
-  } catch (error) {
-    // В случае ошибки все равно открываем форму, но с текущей датой
-    selectedDate.value = new Date()
-    showEventForm.value = true
-  }
-}
-
-const closeEventForm = () => {
-  showEventForm.value = false
-  selectedEvent.value = null
-  selectedDate.value = null
-}
-
-const handleEventSave = () => {
-  closeEventForm()
-}
-</script>
 
