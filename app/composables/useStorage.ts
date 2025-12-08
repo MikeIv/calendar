@@ -49,65 +49,6 @@ export const useStorage = () => {
     }
   };
 
-  // Валидация события
-  const validateEvent = (event: any, index: number): event is CalendarEvent => {
-    const errors: string[] = [];
-
-    if (!event) {
-      errors.push("Событие пустое или undefined");
-      return false;
-    }
-
-    if (!event.id || typeof event.id !== "string") {
-      errors.push("Отсутствует или некорректный ID");
-    }
-
-    if (
-      !event.title ||
-      typeof event.title !== "string" ||
-      !event.title.trim()
-    ) {
-      errors.push("Отсутствует или пустое название");
-    }
-
-    if (
-      !event.date ||
-      typeof event.date !== "string" ||
-      !event.date.match(/^\d{4}-\d{2}-\d{2}$/)
-    ) {
-      errors.push(`Некорректная дата: ${event.date}`);
-    }
-
-    if (
-      event.time &&
-      (typeof event.time !== "string" || !event.time.match(/^\d{2}:\d{2}$/))
-    ) {
-      errors.push(`Некорректное время: ${event.time}`);
-    }
-
-    if (
-      !event.color ||
-      typeof event.color !== "string" ||
-      !event.color.match(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/)
-    ) {
-      errors.push(`Некорректный цвет: ${event.color}`);
-    }
-
-    if (!event.createdAt || typeof event.createdAt !== "string") {
-      errors.push("Отсутствует дата создания");
-    }
-
-    if (!event.updatedAt || typeof event.updatedAt !== "string") {
-      errors.push("Отсутствует дата обновления");
-    }
-
-    if (errors.length > 0) {
-      return false;
-    }
-
-    return true;
-  };
-
   const saveEvents = async (events: CalendarEvent[]): Promise<boolean> => {
     try {
       // Очистка и валидация событий

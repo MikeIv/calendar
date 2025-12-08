@@ -1,12 +1,10 @@
 import { ref, computed } from "vue";
-import type { CalendarEvent } from "~/shared/types/calendar";
 import { useEvents } from "./useEvents";
 
 const YANDEX_DISK_API_BASE = "https://cloud-api.yandex.net/v1/disk";
 
 export const useYandexDisk = () => {
   const eventsStore = useEvents();
-  const { save } = eventsStore;
   const isAuthorized = ref(false);
   const accessToken = ref<string | null>(null);
   const isLoading = ref(false);

@@ -8,7 +8,7 @@ export default defineNuxtPlugin(async () => {
     try {
       await StatusBar.setStyle({ style: Style.Dark });
       await StatusBar.setBackgroundColor({ color: "#000000" });
-    } catch (error) {
+    } catch {
       // Игнорируем ошибки настройки статус-бара
     }
 

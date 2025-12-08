@@ -2,28 +2,193 @@ import { ref, computed } from "vue";
 import type { CalendarEvent } from "~/shared/types/calendar";
 import { useEvents } from "./useEvents";
 
+// Типы для iCal событий
+interface ICalEvent {
+  DTSTART?: string;
+  DTEND?: string;
+  DTSTART_PARAMS?: string;
+  DTEND_PARAMS?: string;
+  SUMMARY?: string;
+  DESCRIPTION?: string;
+  RRULE?: string;
+  LOCATION?: string;
+  UID?: string;
+  [key: string]: unknown;
+}
+
+// Константы
+const BATCH_SAVE_SIZE = 50;
+const DEFAULT_EVENT_COLOR = "#3b82f6";
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_REGEX = /^\d{2}:\d{2}$/;
+
+// Парсинг iCal даты (вынесено для переиспользования)
+const parseICalDate = (dateStr: string): Date => {
+  // Формат: YYYYMMDD или YYYYMMDDTHHMMSS или YYYYMMDDTHHMMSSZ
+  if (!dateStr || typeof dateStr !== "string") {
+    return new Date();
+  }
+
+  try {
+    const trimmed = dateStr.trim();
+    if (trimmed.length < 8) {
+      return new Date();
+    }
+
+    const year = parseInt(trimmed.substring(0, 4), 10);
+    const month = parseInt(trimmed.substring(4, 6), 10) - 1;
+    const day = parseInt(trimmed.substring(6, 8), 10);
+
+    // Валидация даты
+    if (
+      isNaN(year) ||
+      isNaN(month) ||
+      isNaN(day) ||
+      year < 1900 ||
+      year > 2100 ||
+      month < 0 ||
+      month > 11 ||
+      day < 1 ||
+      day > 31
+    ) {
+      return new Date();
+    }
+
+    if (trimmed.length > 8 && trimmed.includes("T")) {
+      const timePart = trimmed.substring(9);
+      const hour =
+        timePart.length >= 2 ? parseInt(timePart.substring(0, 2), 10) : 0;
+      const minute =
+        timePart.length >= 4 ? parseInt(timePart.substring(2, 4), 10) : 0;
+      const second =
+        timePart.length >= 6 ? parseInt(timePart.substring(4, 6), 10) : 0;
+
+      // Валидация времени
+      if (
+        isNaN(hour) ||
+        isNaN(minute) ||
+        hour < 0 ||
+        hour > 23 ||
+        minute < 0 ||
+        minute > 59
+      ) {
+        return new Date(year, month, day);
+      }
+
+      return new Date(year, month, day, hour, minute, second);
+    }
+
+    return new Date(year, month, day);
+  } catch {
+    return new Date();
+  }
+};
+
+// Форматирование времени в HH:mm
+const formatTime = (date: Date): string => {
+  return `${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}`;
+};
+
+// Форматирование даты в YYYY-MM-DD
+const formatDate = (date: Date): string => {
+  const isoString = date.toISOString();
+  return isoString.split("T")[0] || isoString.substring(0, 10);
+};
+
+// Декодирование escaped символов в iCal
+const decodeICalValue = (value: string): string => {
+  return value
+    .replace(/\\n/g, "\n")
+    .replace(/\\,/g, ",")
+    .replace(/\\;/g, ";")
+    .replace(/\\\\/g, "\\");
+};
+
+// Парсинг RRULE для определения типа повторения
+const parseRRule = (
+  rrule: string,
+): { type: "yearly" | "monthly"; interval: number } | null => {
+  if (rrule.includes("FREQ=YEARLY")) {
+    const intervalMatch = rrule.match(/INTERVAL=(\d+)/);
+    const interval =
+      intervalMatch && intervalMatch[1] ? parseInt(intervalMatch[1], 10) : 1;
+    return {
+      type: "yearly",
+      interval,
+    };
+  }
+  if (rrule.includes("FREQ=MONTHLY")) {
+    const intervalMatch = rrule.match(/INTERVAL=(\d+)/);
+    const interval =
+      intervalMatch && intervalMatch[1] ? parseInt(intervalMatch[1], 10) : 1;
+    return {
+      type: "monthly",
+      interval,
+    };
+  }
+  return null;
+};
+
 export const useGoogleCalendar = () => {
-  const { addEventWithoutSave, load, events, save } = useEvents();
+  const { addEventWithoutSave, load, save } = useEvents();
   const isLoading = ref(false);
 
   // Парсинг iCal строки
-  const parseICalString = (icalString: string): any[] => {
-    const events: any[] = [];
+  const parseICalString = (icalString: string): ICalEvent[] => {
+    const events: ICalEvent[] = [];
     const lines = icalString.split(/\r\n|\n|\r/);
 
-    let currentEvent: any = null;
+    let currentEvent: ICalEvent | null = null;
     let isInEvent = false;
 
+    // Map для обработки ключей iCal (оптимизация производительности)
+    const keyHandlers: Record<
+      string,
+      (event: ICalEvent, value: string, params: string[]) => void
+    > = {
+      DTSTART: (event, value, params) => {
+        event.DTSTART = value;
+        if (params.length > 0) {
+          event.DTSTART_PARAMS = params.join(";");
+        }
+      },
+      DTEND: (event, value, params) => {
+        event.DTEND = value;
+        if (params.length > 0) {
+          event.DTEND_PARAMS = params.join(";");
+        }
+      },
+      SUMMARY: (event, value) => {
+        event.SUMMARY = value;
+      },
+      DESCRIPTION: (event, value) => {
+        event.DESCRIPTION = decodeICalValue(value);
+      },
+      RRULE: (event, value) => {
+        event.RRULE = value;
+      },
+      LOCATION: (event, value) => {
+        event.LOCATION = value;
+      },
+      UID: (event, value) => {
+        event.UID = value;
+      },
+    };
+
     for (let i = 0; i < lines.length; i++) {
-      let line = lines[i].trim();
+      const currentLine = lines[i];
+      if (!currentLine) continue;
+
+      let line = currentLine.trim();
 
       // Обработка многострочных значений
-      while (
-        i + 1 < lines.length &&
-        (lines[i + 1].startsWith(" ") || lines[i + 1].startsWith("\t"))
-      ) {
+      while (i + 1 < lines.length) {
+        const nextLine = lines[i + 1];
+        if (!nextLine) break;
+        if (!nextLine.startsWith(" ") && !nextLine.startsWith("\t")) break;
+
         i++;
-        line += lines[i].trim();
+        line += nextLine.trim();
       }
 
       if (line === "BEGIN:VEVENT") {
@@ -40,31 +205,13 @@ export const useGoogleCalendar = () => {
         if (colonIndex > 0) {
           const key = line.substring(0, colonIndex);
           const value = line.substring(colonIndex + 1);
-
-          // Парсинг ключа и параметров
           const [mainKey, ...params] = key.split(";");
 
-          if (mainKey === "DTSTART" || mainKey === "DTEND") {
-            currentEvent[mainKey] = value;
-            // Сохраняем параметры (например, TZID)
-            if (params.length > 0) {
-              currentEvent[mainKey + "_PARAMS"] = params.join(";");
+          if (mainKey) {
+            const handler = keyHandlers[mainKey];
+            if (handler) {
+              handler(currentEvent, value, params);
             }
-          } else if (mainKey === "SUMMARY") {
-            currentEvent.SUMMARY = value;
-          } else if (mainKey === "DESCRIPTION") {
-            // Декодируем escaped символы
-            currentEvent.DESCRIPTION = value
-              .replace(/\\n/g, "\n")
-              .replace(/\\,/g, ",")
-              .replace(/\\;/g, ";")
-              .replace(/\\\\/g, "\\");
-          } else if (mainKey === "RRULE") {
-            currentEvent.RRULE = value;
-          } else if (mainKey === "LOCATION") {
-            currentEvent.LOCATION = value;
-          } else if (mainKey === "UID") {
-            currentEvent.UID = value;
           }
         }
       }
@@ -75,133 +222,42 @@ export const useGoogleCalendar = () => {
 
   // Преобразование iCal события в формат приложения
   const convertICalEventToAppEvent = (
-    icalEvent: any,
+    icalEvent: ICalEvent,
   ): Omit<CalendarEvent, "id" | "createdAt" | "updatedAt"> => {
-    // Парсинг даты
-    const parseICalDate = (dateStr: string): Date => {
-      // Формат: YYYYMMDD или YYYYMMDDTHHMMSS или YYYYMMDDTHHMMSSZ
-      if (!dateStr || typeof dateStr !== "string") {
-        return new Date();
-      }
-
-      try {
-        // Убираем возможные пробелы
-        dateStr = dateStr.trim();
-
-        // Проверяем минимальную длину
-        if (dateStr.length < 8) {
-          return new Date();
-        }
-
-        const year = parseInt(dateStr.substring(0, 4), 10);
-        const month = parseInt(dateStr.substring(4, 6), 10) - 1;
-        const day = parseInt(dateStr.substring(6, 8), 10);
-
-        // Валидация даты
-        if (
-          isNaN(year) ||
-          isNaN(month) ||
-          isNaN(day) ||
-          year < 1900 ||
-          year > 2100 ||
-          month < 0 ||
-          month > 11 ||
-          day < 1 ||
-          day > 31
-        ) {
-          return new Date();
-        }
-
-        if (dateStr.length > 8 && dateStr.includes("T")) {
-          const timePart = dateStr.substring(9);
-          const hour =
-            timePart.length >= 2 ? parseInt(timePart.substring(0, 2), 10) : 0;
-          const minute =
-            timePart.length >= 4 ? parseInt(timePart.substring(2, 4), 10) : 0;
-          const second =
-            timePart.length >= 6 ? parseInt(timePart.substring(4, 6), 10) : 0;
-
-          // Валидация времени
-          if (
-            isNaN(hour) ||
-            isNaN(minute) ||
-            hour < 0 ||
-            hour > 23 ||
-            minute < 0 ||
-            minute > 59
-          ) {
-            return new Date(year, month, day);
-          }
-
-          return new Date(year, month, day, hour, minute, second);
-        }
-
-        return new Date(year, month, day);
-      } catch (error) {
-        return new Date();
-      }
-    };
-
-    try {
-      // Парсим дату начала с обработкой ошибок
-      if (!icalEvent.DTSTART) {
-        throw new Error("Событие без даты начала");
-      }
-
-      const startDate = parseICalDate(icalEvent.DTSTART);
-      const isAllDay = icalEvent.DTSTART && icalEvent.DTSTART.length === 8;
-
-      // Проверяем, что дата валидна
-      if (isNaN(startDate.getTime())) {
-        throw new Error("Некорректная дата начала");
-      }
-
-      // Форматируем дату в ISO формат (YYYY-MM-DD)
-      const dateStr = startDate.toISOString().split("T")[0];
-
-      // Форматируем время (HH:mm)
-      let timeStr: string | undefined = undefined;
-      if (!isAllDay) {
-        const hours = startDate.getHours().toString().padStart(2, "0");
-        const minutes = startDate.getMinutes().toString().padStart(2, "0");
-        timeStr = `${hours}:${minutes}`;
-      }
-
-      const event: Omit<CalendarEvent, "id" | "createdAt" | "updatedAt"> = {
-        title: (icalEvent.SUMMARY || "Без названия").trim(),
-        date: dateStr,
-        time: timeStr,
-        description: (
-          icalEvent.DESCRIPTION ||
-          (icalEvent.LOCATION ? `📍 ${icalEvent.LOCATION}` : "")
-        ).trim(),
-        color: "#3b82f6", // Синий по умолчанию для Google Calendar
-      };
-
-      return event;
-    } catch (error) {
-      throw error;
+    if (!icalEvent.DTSTART) {
+      throw new Error("Событие без даты начала");
     }
+
+    const dtStart = icalEvent.DTSTART;
+    const startDate = parseICalDate(dtStart);
+    const isAllDay = dtStart && dtStart.length === 8;
+
+    // Проверяем, что дата валидна
+    if (isNaN(startDate.getTime())) {
+      throw new Error("Некорректная дата начала");
+    }
+
+    const dateStr = formatDate(startDate);
+    const timeStr = isAllDay ? undefined : formatTime(startDate);
+
+    const descriptionText = (
+      icalEvent.DESCRIPTION ||
+      (icalEvent.LOCATION ? `📍 ${icalEvent.LOCATION}` : "")
+    ).trim();
+
+    const event: Omit<CalendarEvent, "id" | "createdAt" | "updatedAt"> = {
+      title: (icalEvent.SUMMARY || "Без названия").trim(),
+      date: dateStr,
+      time: timeStr,
+      description: descriptionText || undefined,
+      color: DEFAULT_EVENT_COLOR,
+    };
 
     // Обработка повторяющихся событий (RRULE)
     if (icalEvent.RRULE) {
-      const rrule = icalEvent.RRULE;
-
-      if (rrule.includes("FREQ=YEARLY")) {
-        event.recurrence = {
-          type: "yearly",
-          interval: 1,
-        };
-      } else if (rrule.includes("FREQ=MONTHLY")) {
-        event.recurrence = {
-          type: "monthly",
-          interval: 1,
-        };
-      } else if (rrule.includes("FREQ=WEEKLY")) {
-        // Пока не поддерживаем weekly в базовой версии
-        // Можно расширить позже
-      } else if (rrule.includes("FREQ=DAILY")) {
-        // Пока не поддерживаем daily в базовой версии
+      const recurrence = parseRRule(icalEvent.RRULE);
+      if (recurrence) {
+        event.recurrence = recurrence;
       }
     }
 
@@ -219,7 +275,6 @@ export const useGoogleCalendar = () => {
 
     isLoading.value = true;
     let importedCount = 0;
-    const errors: Array<{ event: string; error: string }> = [];
 
     try {
       // Загружаем существующие события перед импортом
@@ -270,30 +325,29 @@ export const useGoogleCalendar = () => {
       onProgress?.("Парсинг событий...", 60);
 
       // Парсим и импортируем события из всех календарей
-      let totalEvents = 0;
       for (let i = 0; i < icalStrings.length; i++) {
         const icalString = icalStrings[i];
+        if (!icalString) continue;
+
         const icalEvents = parseICalString(icalString);
-        totalEvents += icalEvents.length;
 
         onProgress?.(
           `Импорт событий (${i + 1}/${icalStrings.length})...`,
           60 + (i / icalStrings.length) * 30,
         );
 
-        for (let j = 0; j < icalEvents.length; j++) {
-          const icalEvent = icalEvents[j];
+        for (const icalEvent of icalEvents) {
           try {
             const event = convertICalEventToAppEvent(icalEvent);
 
             // Валидация события перед добавлением
-            if (!event.title || !event.title.trim()) {
+            if (!event.title?.trim()) {
               throw new Error("Событие без названия");
             }
-            if (!event.date || !event.date.match(/^\d{4}-\d{2}-\d{2}$/)) {
+            if (!event.date || !DATE_REGEX.test(event.date)) {
               throw new Error(`Некорректная дата: ${event.date}`);
             }
-            if (event.time && !event.time.match(/^\d{2}:\d{2}$/)) {
+            if (event.time && !TIME_REGEX.test(event.time)) {
               event.time = undefined;
             }
 
@@ -301,8 +355,8 @@ export const useGoogleCalendar = () => {
             addEventWithoutSave(event);
             importedCount++;
 
-            // Сохраняем батчами каждые 50 событий
-            if (importedCount % 50 === 0) {
+            // Сохраняем батчами каждые N событий
+            if (importedCount % BATCH_SAVE_SIZE === 0) {
               try {
                 await save();
               } catch (saveError) {
@@ -311,28 +365,24 @@ export const useGoogleCalendar = () => {
                     ? saveError.message
                     : String(saveError);
 
-                // Если это ошибка квоты или критическая ошибка, прекращаем импорт
+                // Если это ошибка квоты, прекращаем импорт
                 if (
                   errorMsg.includes("QuotaExceeded") ||
                   errorMsg.includes("quota")
                 ) {
                   throw new Error(
-                    "Недостаточно места в хранилище для сохранения всех событий. Импортировано: " +
-                      importedCount,
+                    `Недостаточно места в хранилище для сохранения всех событий. Импортировано: ${importedCount}`,
                   );
                 }
               }
             }
           } catch (error) {
-            const errorMsg =
-              error instanceof Error ? error.message : String(error);
-            const eventTitle = icalEvent.SUMMARY || "Без названия";
-
-            errors.push({
-              event: eventTitle,
-              error: errorMsg,
-            });
-            // Продолжаем импорт остальных событий
+            // Продолжаем импорт остальных событий при ошибке
+            // Ошибки логируются, но не прерывают процесс
+            console.warn(
+              `Ошибка импорта события "${icalEvent.SUMMARY || "Без названия"}":`,
+              error instanceof Error ? error.message : String(error),
+            );
           }
         }
       }
@@ -352,8 +402,6 @@ export const useGoogleCalendar = () => {
       onProgress?.("Завершение...", 95);
 
       return importedCount;
-    } catch (error) {
-      throw error;
     } finally {
       isLoading.value = false;
     }

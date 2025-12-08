@@ -3,15 +3,17 @@ import type { CalendarEvent } from "~/shared/types/calendar";
 import { useEvents } from "./useEvents";
 
 export const useYandexCalendar = () => {
-  const { addEventWithoutSave, load, events, save } = useEvents();
+  const { addEventWithoutSave, load, save } = useEvents();
   const isLoading = ref(false);
 
   // Парсинг iCal строки (переиспользуем логику из useGoogleCalendar)
-  const parseICalString = (icalString: string): any[] => {
-    const events: any[] = [];
+  const parseICalString = (
+    icalString: string,
+  ): Array<Record<string, string>> => {
+    const events: Array<Record<string, string>> = [];
     const lines = icalString.split(/\r\n|\n|\r/);
 
-    let currentEvent: any = null;
+    let currentEvent: Record<string, string> | null = null;
     let isInEvent = false;
 
     for (let i = 0; i < lines.length; i++) {
@@ -73,7 +75,7 @@ export const useYandexCalendar = () => {
 
   // Преобразование iCal события в формат приложения
   const convertICalEventToAppEvent = (
-    icalEvent: any,
+    icalEvent: Record<string, string>,
   ): Omit<CalendarEvent, "id" | "createdAt" | "updatedAt"> => {
     const parseICalDate = (dateStr: string): Date => {
       if (!dateStr || typeof dateStr !== "string") {
@@ -129,7 +131,7 @@ export const useYandexCalendar = () => {
         }
 
         return new Date(year, month, day);
-      } catch (error) {
+      } catch {
         return new Date();
       }
     };
@@ -167,8 +169,8 @@ export const useYandexCalendar = () => {
       };
 
       return event;
-    } catch (error) {
-      throw error;
+    } catch {
+      throw new Error("Ошибка преобразования события");
     }
   };
 
@@ -389,11 +391,9 @@ export const useYandexCalendar = () => {
       onProgress?.("Парсинг событий...", 60);
 
       // Парсим и импортируем события
-      let totalEvents = 0;
       for (let i = 0; i < icalData.length; i++) {
         const icalString = icalData[i];
         const icalEvents = parseICalString(icalString);
-        totalEvents += icalEvents.length;
 
         onProgress?.(
           `Импорт событий (${i + 1}/${icalData.length})...`,
@@ -466,8 +466,6 @@ export const useYandexCalendar = () => {
       onProgress?.("Завершение...", 95);
 
       return importedCount;
-    } catch (error) {
-      throw error;
     } finally {
       isLoading.value = false;
     }

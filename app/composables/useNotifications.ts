@@ -56,6 +56,23 @@ const defaultConfig = {
  */
 export const useNotifications = () => {
   /**
+   * Удаляет уведомление по ID
+   */
+  const remove = (id: string): void => {
+    // Очистка таймера если он существует
+    const timer = timers.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timers.delete(id);
+    }
+
+    const index = notifications.value.findIndex((n) => n.id === id);
+    if (index !== -1) {
+      notifications.value.splice(index, 1);
+    }
+  };
+
+  /**
    * Показывает уведомление
    */
   const show = (
@@ -86,7 +103,9 @@ export const useNotifications = () => {
     // Ограничение количества уведомлений
     if (notifications.value.length >= defaultConfig.maxNotifications) {
       const oldest = notifications.value[0];
-      remove(oldest.id);
+      if (oldest) {
+        remove(oldest.id);
+      }
     }
 
     notifications.value.push(notification);
@@ -100,23 +119,6 @@ export const useNotifications = () => {
     }
 
     return id;
-  };
-
-  /**
-   * Удаляет уведомление по ID
-   */
-  const remove = (id: string): void => {
-    // Очистка таймера если он существует
-    const timer = timers.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      timers.delete(id);
-    }
-
-    const index = notifications.value.findIndex((n) => n.id === id);
-    if (index !== -1) {
-      notifications.value.splice(index, 1);
-    }
   };
 
   /**

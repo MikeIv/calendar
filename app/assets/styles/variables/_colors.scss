@@ -42,5 +42,28 @@
   --a-purple-hover: #7e22ce;
   --a-indigo: #6366f1;
   --a-indigo-hover: #4f46e5;
-}
 
+  /* Notification Colors - Backgrounds (RGB values for rgba with opacity) */
+  --a-success-bg-rgb: 20, 83, 45;
+  --a-error-bg-rgb: 127, 29, 29;
+  --a-warning-bg-rgb: 120, 53, 15;
+  --a-info-bg-rgb: 30, 58, 138;
+
+  /* Notification Colors - Borders */
+  --a-success-border: #15803d;
+  --a-error-border: #b91c1c;
+  --a-warning-border: #a16207;
+  --a-info-border: #1e40af;
+
+  /* Notification Colors - Text */
+  --a-success-text: #dcfce7;
+  --a-error-text: #fee2e2;
+  --a-warning-text: #fef3c7;
+  --a-info-text: #dbeafe;
+
+  /* Notification Colors - Icons */
+  --a-success-icon: #4ade80;
+  --a-error-icon: #f87171;
+  --a-warning-icon: #facc15;
+  --a-info-icon: #60a5fa;
+}

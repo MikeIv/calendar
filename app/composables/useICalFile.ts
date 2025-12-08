@@ -7,11 +7,13 @@ export const useICalFile = () => {
   const isLoading = ref(false);
 
   // Парсинг iCal строки
-  const parseICalString = (icalString: string): any[] => {
-    const events: any[] = [];
+  const parseICalString = (
+    icalString: string,
+  ): Array<Record<string, string>> => {
+    const events: Array<Record<string, string>> = [];
     const lines = icalString.split(/\r\n|\n|\r/);
 
-    let currentEvent: any = null;
+    let currentEvent: Record<string, string> | null = null;
     let isInEvent = false;
 
     for (let i = 0; i < lines.length; i++) {
@@ -71,7 +73,7 @@ export const useICalFile = () => {
 
   // Преобразование iCal события в формат приложения
   const convertICalEventToAppEvent = (
-    icalEvent: any,
+    icalEvent: Record<string, string>,
   ): Omit<CalendarEvent, "id" | "createdAt" | "updatedAt"> => {
     // Парсинг даты
     const parseICalDate = (dateStr: string): Date => {
@@ -128,7 +130,7 @@ export const useICalFile = () => {
         }
 
         return new Date(year, month, day);
-      } catch (error) {
+      } catch {
         return new Date();
       }
     };
@@ -183,8 +185,8 @@ export const useICalFile = () => {
       }
 
       return event;
-    } catch (error) {
-      throw error;
+    } catch {
+      throw new Error("Ошибка преобразования события");
     }
   };
 
@@ -242,11 +244,9 @@ export const useICalFile = () => {
 
       onProgress?.(`Обработка ${icalStrings.length} календарей...`, 60);
 
-      let totalEvents = 0;
       for (let i = 0; i < icalStrings.length; i++) {
         const icalString = icalStrings[i];
         const icalEvents = parseICalString(icalString);
-        totalEvents += icalEvents.length;
 
         onProgress?.(
           `Импорт событий (${i + 1}/${icalStrings.length})...`,
@@ -272,8 +272,6 @@ export const useICalFile = () => {
       await save();
 
       return importedCount;
-    } catch (error) {
-      throw error;
     } finally {
       isLoading.value = false;
     }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useCalendar } from '~/composables/useCalendar'
-import type { CalendarEvent } from '~/shared/types/calendar'
+import { ref } from "vue";
+import { useCalendar } from "~/composables/useCalendar";
+import type { CalendarEvent } from "~/shared/types/calendar";
 
 const {
   monthDays,
@@ -9,70 +9,70 @@ const {
   weekdayNames,
   goToNextMonth,
   goToPreviousMonth,
-  goToToday
-} = useCalendar()
+  goToToday,
+} = useCalendar();
 
-const selectedEvent = ref<CalendarEvent | null>(null)
-const selectedDate = ref<Date | null>(null)
-const showEventForm = ref(false)
+const selectedEvent = ref<CalendarEvent | null>(null);
+const selectedDate = ref<Date | null>(null);
+const showEventForm = ref(false);
 
 const selectDate = (date: Date) => {
-  selectedDate.value = date
-  selectedEvent.value = null
-  showEventForm.value = true
-}
+  selectedDate.value = date;
+  selectedEvent.value = null;
+  showEventForm.value = true;
+};
 
 const openEvent = (event: CalendarEvent) => {
   try {
-    selectedEvent.value = event
-    
+    selectedEvent.value = event;
+
     // Безопасное создание даты
-    let eventDate: Date
+    let eventDate: Date;
     if (event.date) {
       // Если дата в формате ISO с временем или только дата
-      if (typeof event.date === 'string') {
+      if (typeof event.date === "string") {
         // Проверяем формат даты
         if (event.date.match(/^\d{4}-\d{2}-\d{2}$/)) {
           // Формат YYYY-MM-DD
-          const [year, month, day] = event.date.split('-').map(Number)
-          eventDate = new Date(year, month - 1, day)
-        } else if (event.date.includes('T')) {
+          const [year, month, day] = event.date.split("-").map(Number);
+          eventDate = new Date(year, month - 1, day);
+        } else if (event.date.includes("T")) {
           // Формат ISO с временем
-          eventDate = new Date(event.date)
+          eventDate = new Date(event.date);
         } else {
           // Пытаемся распарсить как есть
-          eventDate = new Date(event.date)
+          eventDate = new Date(event.date);
         }
-        
+
         // Проверяем, что дата валидна
         if (isNaN(eventDate.getTime())) {
-          eventDate = new Date()
+          eventDate = new Date();
         }
       } else {
-        eventDate = new Date(event.date)
+        eventDate = new Date(event.date);
       }
     } else {
-      eventDate = new Date()
+      eventDate = new Date();
     }
-    
-    selectedDate.value = eventDate
-    showEventForm.value = true
-  } catch (error) {
+
+    selectedDate.value = eventDate;
+    showEventForm.value = true;
+  } catch {
     // В случае ошибки все равно открываем форму, но с текущей датой
-    selectedDate.value = new Date()
-    showEventForm.value = true
+    selectedDate.value = new Date();
+    showEventForm.value = true;
   }
-}
+};
 
 const closeEventForm = () => {
-  showEventForm.value = false
-  selectedEvent.value = null
-  selectedDate.value = null
-}
+  showEventForm.value = false;
+  selectedEvent.value = null;
+  selectedDate.value = null;
+};
 
 const handleEventSave = () => {
-  closeEventForm()
-}
+  closeEventForm();
+};
 </script>
 
 <template>
@@ -85,13 +85,25 @@ const handleEventSave = () => {
           aria-label="Предыдущий месяц"
           @click="goToPreviousMonth"
         >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+          <svg
+            class="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M15 19l-7-7 7-7"
+            />
           </svg>
         </button>
-        
+
         <div class="flex items-center gap-4">
-          <h2 class="text-xl font-semibold capitalize">{{ currentMonthName }}</h2>
+          <h2 class="text-xl font-semibold capitalize">
+            {{ currentMonthName }}
+          </h2>
           <button
             class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors text-sm"
             @click="goToToday"
@@ -99,14 +111,24 @@ const handleEventSave = () => {
             Сегодня
           </button>
         </div>
-        
+
         <button
           class="p-2 hover:bg-gray-800 rounded-lg transition-colors"
           aria-label="Следующий месяц"
           @click="goToNextMonth"
         >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+          <svg
+            class="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M9 5l7 7-7 7"
+            />
           </svg>
         </button>
       </div>
@@ -130,9 +152,11 @@ const handleEventSave = () => {
         :key="day.date.toISOString()"
         :class="[
           'min-h-24 p-1 rounded-lg border transition-colors',
-          day.isCurrentMonth ? 'bg-gray-900 border-gray-800' : 'bg-gray-950 border-gray-900',
+          day.isCurrentMonth
+            ? 'bg-gray-900 border-gray-800'
+            : 'bg-gray-950 border-gray-900',
           day.isToday ? 'ring-2 ring-blue-500' : '',
-          'hover:bg-gray-800 cursor-pointer'
+          'hover:bg-gray-800 cursor-pointer',
         ]"
         @click="selectDate(day.date)"
       >
@@ -141,7 +165,7 @@ const handleEventSave = () => {
           :class="[
             'text-sm font-medium mb-1',
             day.isCurrentMonth ? 'text-white' : 'text-gray-600',
-            day.isToday ? 'text-blue-400 font-bold' : ''
+            day.isToday ? 'text-blue-400 font-bold' : '',
           ]"
         >
           {{ day.date.getDate() }}
@@ -188,4 +212,3 @@ const handleEventSave = () => {
     />
   </div>
 </template>
-

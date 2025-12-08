@@ -41,6 +41,9 @@
 
 ```vue
 <script setup lang="ts">
+import { useNotifications } from '~/composables/useNotifications'
+
+const { notifications, remove } = useNotifications()
 </script>
 
 <template>
@@ -49,7 +52,7 @@
   </NuxtLayout>
   
   <!-- Компонент уведомлений -->
-  <NotificationToast />
+  <NotificationToast :notifications="notifications" :on-remove="remove" />
 </template>
 ```
 
@@ -57,6 +60,9 @@
 
 ```vue
 <script setup lang="ts">
+import { useNotifications } from '~/composables/useNotifications'
+
+const { notifications, remove } = useNotifications()
 </script>
 
 <template>
@@ -65,7 +71,7 @@
   </div>
   
   <!-- Компонент уведомлений -->
-  <NotificationToast />
+  <NotificationToast :notifications="notifications" :on-remove="remove" />
 </template>
 ```
 
@@ -143,7 +149,7 @@ import { ref, computed } from "vue";
 В `NotificationToast.vue` измените импорт:
 
 ```typescript
-// Было:
+// Было (для Nuxt):
 import { useNotifications, type NotificationType, type Notification } from '~/composables/useNotifications'
 
 // Стало (выберите один вариант):
@@ -153,6 +159,8 @@ import { useNotifications, type NotificationType, type Notification } from '@/co
 // Вариант 2: Относительный путь
 import { useNotifications, type NotificationType, type Notification } from '../composables/useNotifications'
 ```
+
+**Примечание:** В `NotificationToast.vue` не нужно импортировать `useNotifications` - компонент получает уведомления через пропсы.
 
 ### Шаг 3: Настройка алиасов (опционально)
 
@@ -192,7 +200,10 @@ export default defineConfig({
 
 ```vue
 <script setup lang="ts">
+import { useNotifications } from '@/composables/useNotifications'
 import NotificationToast from './components/NotificationToast.vue'
+
+const { notifications, remove } = useNotifications()
 </script>
 
 <template>
@@ -201,7 +212,7 @@ import NotificationToast from './components/NotificationToast.vue'
     <router-view />
     
     <!-- Компонент уведомлений -->
-    <NotificationToast />
+    <NotificationToast :notifications="notifications" :on-remove="remove" />
   </div>
 </template>
 ```
@@ -371,6 +382,8 @@ import './main.css' // или './assets/css/main.css'
 createApp(App).mount('#app')
 ```
 
+**Примечание:** Компонент также работает без Tailwind CSS, используя CSS переменные для стилизации.
+
 ---
 
 ## 🔧 Решение проблем
@@ -388,16 +401,17 @@ createApp(App).mount('#app')
 ### Проблема: Стили не применяются
 
 **Решение:**
-1. Убедитесь, что Tailwind CSS установлен и настроен
-2. Проверьте, что файл стилей импортирован
+1. Убедитесь, что Tailwind CSS установлен и настроен (опционально)
+2. Проверьте, что CSS переменные определены (если используете кастомизацию)
 3. Перезапустите dev сервер
 
 ### Проблема: Компонент не отображается
 
 **Решение:**
 1. Убедитесь, что `<NotificationToast />` добавлен в корневой компонент
-2. Проверьте консоль браузера на ошибки
-3. Убедитесь, что `z-index` достаточен (по умолчанию 50)
+2. Проверьте, что переданы обязательные пропсы `notifications` и `on-remove`
+3. Проверьте консоль браузера на ошибки
+4. Убедитесь, что `z-index` достаточен (по умолчанию 50)
 
 ### Проблема: TypeScript ошибки
 
@@ -406,13 +420,26 @@ createApp(App).mount('#app')
 2. Проверьте `tsconfig.json` на наличие правильных путей
 3. Перезапустите TypeScript сервер в IDE
 
+### Проблема: "Property 'notifications' does not exist"
+
+**Решение:**
+- Убедитесь, что вы используете composable правильно:
+  ```typescript
+  const { notifications, remove } = useNotifications()
+  ```
+- Проверьте, что передаете `notifications` и `on-remove` в компонент:
+  ```vue
+  <NotificationToast :notifications="notifications" :on-remove="remove" />
+  ```
+
 ---
 
 ## 📝 Чек-лист установки
 
 - [ ] Файлы скопированы в правильные папки
 - [ ] Компонент `<NotificationToast />` добавлен в корневой компонент
-- [ ] Tailwind CSS установлен и настроен
+- [ ] Переданы обязательные пропсы `notifications` и `on-remove`
+- [ ] Tailwind CSS установлен и настроен (опционально)
 - [ ] Импорты исправлены (если не используете Nuxt)
 - [ ] Тестовые уведомления работают
 - [ ] Нет ошибок в консоли
@@ -423,8 +450,8 @@ createApp(App).mount('#app')
 
 После успешной установки:
 
-1. Прочитайте [полную документацию](./NOTIFICATIONS_README.md)
-2. Изучите [примеры использования](./NOTIFICATIONS_USAGE.md)
+1. Прочитайте [полную документацию](./README.md)
+2. Изучите [примеры использования](./usage.md)
 3. Настройте позицию и стили под ваш проект
 4. Интегрируйте в ваши компоненты
 

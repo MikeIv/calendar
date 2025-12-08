@@ -16,7 +16,8 @@
     "stylelint": "stylelint \"**/*.{vue,scss}\"",
     "stylelint:fix": "stylelint \"**/*.{vue,scss}\" --fix",
     "cap:sync": "npx cap sync",
-    "cap:open:android": "npx cap open android"
+    "cap:open:android": "npx cap open android",
+    "push:develop": "bash scripts/push-to-develop.sh"
   },
   "dependencies": {
     "@capacitor/android": "^6.0.0",
