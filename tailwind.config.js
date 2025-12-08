@@ -8,14 +8,13 @@ export default {
     "./app.vue",
     "./error.vue",
   ],
-  darkMode: 'class',
+  darkMode: "class",
   theme: {
     extend: {
       colors: {
-        'oled-black': '#000000',
+        "oled-black": "#000000",
       },
     },
   },
   plugins: [],
-}
-
+};

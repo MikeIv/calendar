@@ -1,3 +1,57 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useYandexCalendar } from '~/composables/useYandexCalendar'
+
+const { isLoading, importFromCalDAV } = useYandexCalendar()
+
+const caldavUrl = ref('')
+const useAuth = ref(false)
+const username = ref('')
+const password = ref('')
+const importProgress = ref('')
+const progressPercent = ref(0)
+const importResult = ref('')
+const errorMessage = ref('')
+
+const handleImport = async () => {
+  if (!caldavUrl.value) {
+    errorMessage.value = 'Укажите URL календаря'
+    return
+  }
+
+  if (useAuth.value && (!username.value || !password.value)) {
+    errorMessage.value = 'Укажите логин и пароль'
+    return
+  }
+
+  try {
+    errorMessage.value = ''
+    importResult.value = ''
+    importProgress.value = 'Подключение к календарю...'
+    progressPercent.value = 10
+
+    const count = await importFromCalDAV(
+      caldavUrl.value,
+      useAuth.value ? username.value : undefined,
+      useAuth.value ? password.value : undefined,
+      (progress: string, percent: number) => {
+        importProgress.value = progress
+        progressPercent.value = percent
+      }
+    )
+
+    progressPercent.value = 100
+    importResult.value = `✓ Успешно импортировано ${count} событий`
+    importProgress.value = ''
+
+  } catch (error) {
+    errorMessage.value = 'Ошибка: ' + (error as Error).message
+    importProgress.value = ''
+    progressPercent.value = 0
+  }
+}
+</script>
+
 <template>
   <div class="bg-gray-900 rounded-lg p-4">
     <h2 class="text-lg font-semibold mb-4">Импорт из Яндекс Календаря</h2>
@@ -36,9 +90,9 @@
       <div class="space-y-2">
         <div class="flex items-center gap-2">
           <input
+            id="useAuth"
             v-model="useAuth"
             type="checkbox"
-            id="useAuth"
             class="w-4 h-4 text-yellow-600 bg-gray-700 border-gray-600 rounded focus:ring-yellow-500"
           />
           <label for="useAuth" class="text-sm text-gray-300">Использовать аутентификацию</label>
@@ -101,67 +155,13 @@
 
       <!-- Кнопка импорта -->
       <button
-        @click="handleImport"
         class="w-full px-4 py-2 bg-yellow-600 hover:bg-yellow-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         :disabled="isLoading || !caldavUrl || (useAuth && (!username || !password))"
+        @click="handleImport"
       >
         {{ isLoading ? 'Импорт...' : 'Импортировать события' }}
       </button>
     </div>
   </div>
 </template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-import { useYandexCalendar } from '~/composables/useYandexCalendar'
-
-const { isLoading, importFromCalDAV } = useYandexCalendar()
-
-const caldavUrl = ref('')
-const useAuth = ref(false)
-const username = ref('')
-const password = ref('')
-const importProgress = ref('')
-const progressPercent = ref(0)
-const importResult = ref('')
-const errorMessage = ref('')
-
-const handleImport = async () => {
-  if (!caldavUrl.value) {
-    errorMessage.value = 'Укажите URL календаря'
-    return
-  }
-
-  if (useAuth.value && (!username.value || !password.value)) {
-    errorMessage.value = 'Укажите логин и пароль'
-    return
-  }
-
-  try {
-    errorMessage.value = ''
-    importResult.value = ''
-    importProgress.value = 'Подключение к календарю...'
-    progressPercent.value = 10
-
-    const count = await importFromCalDAV(
-      caldavUrl.value,
-      useAuth.value ? username.value : undefined,
-      useAuth.value ? password.value : undefined,
-      (progress: string, percent: number) => {
-        importProgress.value = progress
-        progressPercent.value = percent
-      }
-    )
-
-    progressPercent.value = 100
-    importResult.value = `✓ Успешно импортировано ${count} событий`
-    importProgress.value = ''
-
-  } catch (error) {
-    errorMessage.value = 'Ошибка: ' + (error as Error).message
-    importProgress.value = ''
-    progressPercent.value = 0
-  }
-}
-</script>
 

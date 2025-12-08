@@ -1,21 +1,3 @@
-<template>
-  <div
-    class="px-2 py-1 rounded text-xs cursor-pointer transition-colors border-l-2"
-    :style="{
-      borderLeftColor: eventColor,
-      backgroundColor: `${eventColor}20`
-    }"
-    @click="handleClick"
-  >
-    <div class="font-medium truncate" :style="{ color: eventColor }">
-      {{ event.title || 'Без названия' }}
-    </div>
-    <div v-if="event.time && !compact" class="text-gray-400 text-xs mt-0.5">
-      {{ event.time }}
-    </div>
-  </div>
-</template>
-
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { CalendarEvent } from '~/shared/types/calendar'
@@ -44,4 +26,22 @@ const handleClick = (e: MouseEvent) => {
   emit('click', props.event)
 }
 </script>
+
+<template>
+  <div
+    class="px-2 py-1 rounded text-xs cursor-pointer transition-colors border-l-2"
+    :style="{
+      borderLeftColor: eventColor,
+      backgroundColor: `${eventColor}20`
+    }"
+    @click="handleClick"
+  >
+    <div class="font-medium truncate" :style="{ color: eventColor }">
+      {{ event.title || 'Без названия' }}
+    </div>
+    <div v-if="event.time && !compact" class="text-gray-400 text-xs mt-0.5">
+      {{ event.time }}
+    </div>
+  </div>
+</template>
 
